@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure OTP Verification</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+        h2 { color: #333; margin-bottom: 10px; }
+        p { color: #666; margin-bottom: 20px; font-size: 0.9rem; }
+        
+        input {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0 20px 0;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+        input:focus { border-color: #4F46E5; outline: none; }
+        input:disabled { background-color: #f9f9f9; cursor: not-allowed; }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #4F46E5;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        button:hover { background-color: #4338ca; }
+        button:disabled { background-color: #a5b6f5; cursor: not-allowed; }
+
+        #otpSection { display: none; margin-top: 20px; border-top: 1px solid #eee; padding-top: 20px; }
+        
+        .message { margin-top: 15px; padding: 10px; border-radius: 6px; display: none; font-size: 0.9rem; }
+        .message.error { background: #fee2e2; color: #b91c1c; display: block; }
+        .message.success { background: #dcfce7; color: #15803d; display: block; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Verify Your Email</h2>
+    <p>Enter your email to receive a verification code.</p>
+
+    <!-- Step 1: Email Input -->
+    <input type="email" id="emailInput" placeholder="name@example.com">
+    <button id="sendBtn" onclick="sendOTP()">Send Code</button>
+
+    <!-- Step 2: OTP Input (Hidden initially) -->
+    <div id="otpSection">
+        <p>Enter the 6-digit code sent to your email.</p>
+        <input type="text" id="otpInput" placeholder="123456" maxlength="6" style="text-align: center; letter-spacing: 4px; font-weight: bold;">
+        <button id="verifyBtn" onclick="verifyOTP()">Verify</button>
+    </div>
+
+    <div id="messageBox" class="message"></div>
+</div>
+
+<script>
+    const API_URL = 'http://localhost:3000';
+
+    async function sendOTP() {
+        const email = document.getElementById('emailInput').value;
+        const btn = document.getElementById('sendBtn');
+        const msg = document.getElementById('messageBox');
+
+        if (!email) {
+            showMessage('Please enter a valid email', 'error');
+            return;
+        }
+
+        // UI Loading State
+        btn.disabled = true;
+        btn.textContent = 'Sending...';
+        showMessage('', '');
+
+        try {
+            const response = await fetch(`${API_URL}/send-otp`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email })
+            });
+            
+            const data = await response.json();
+
+            if (data.success) {
+                document.getElementById('otpSection').style.display = 'block';
+                document.getElementById('emailInput').disabled = true;
+                btn.textContent = 'Sent';
+                showMessage('Code sent! Check your inbox.', 'success');
+            } else {
+                btn.disabled = false;
+                btn.textContent = 'Send Code';
+                showMessage(data.message, 'error');
+            }
+        } catch (error) {
+            console.error(error);
+            btn.disabled = false;
+            btn.textContent = 'Send Code';
+            showMessage('Error connecting to server. Is server running?', 'error');
+        }
+    }
+
+    async function verifyOTP() {
+        const email = document.getElementById('emailInput').value;
+        const otp = document.getElementById('otpInput').value;
+        const btn = document.getElementById('verifyBtn');
+
+        if (otp.length !== 6) {
+            showMessage('Please enter a 6-digit code', 'error');
+            return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = 'Verifying...';
+
+        try {
+            const response = await fetch(`${API_URL}/verify-otp`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, otp })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                showMessage('✅ Verified Successfully!', 'success');
+                btn.textContent = 'Verified';
+                btn.style.backgroundColor = '#10B981';
+                document.getElementById('otpInput').disabled = true;
+            } else {
+                btn.disabled = false;
+                btn.textContent = 'Verify';
+                showMessage(data.message, 'error');
+            }
+        } catch (error) {
+            btn.disabled = false;
+            btn.textContent = 'Verify';
+            showMessage('Error verifying code.', 'error');
+        }
+    }
+
+    function showMessage(text, type) {
+        const el = document.getElementById('messageBox');
+        el.textContent = text;
+        el.className = `message ${type}`;
+        if(text) el.style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
